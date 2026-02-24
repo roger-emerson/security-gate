@@ -1,0 +1,23 @@
+{
+  "name": "security-gate",
+  "version": "1.0.0",
+  "description": "Unified security scanning — SAST, secret detection, and dependency vulnerability checks in a single command",
+  "author": {
+    "name": "Roger Emerson",
+    "email": "roger@nupraxus.dev"
+  },
+  "homepage": "https://github.com/roger-emerson/security-gate",
+  "repository": "https://github.com/roger-emerson/security-gate",
+  "keywords": [
+    "security",
+    "sast",
+    "secrets",
+    "dependencies",
+    "vulnerabilities",
+    "semgrep",
+    "gitleaks",
+    "shift-left",
+    "owasp"
+  ],
+  "license": "MIT"
+}
