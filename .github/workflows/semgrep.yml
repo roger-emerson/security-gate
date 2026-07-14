@@ -5,7 +5,9 @@
 #     semgrep:
 #       uses: roger-emerson/security-gate/.github/workflows/semgrep.yml@main
 #
-# `on: workflow_call` only → inert for security-gate itself.
+# `on: workflow_call` only → inert for security-gate itself. Requests only `contents: read` so a
+# caller with default token permissions can invoke it without granting extra scopes (requesting
+# security-events:write here would exceed the caller's default token → startup_failure).
 name: Semgrep (reusable SAST gate)
 
 on:
@@ -20,7 +22,6 @@ on:
 
 permissions:
   contents: read
-  security-events: write # only used by the conditional code-scanning upload below
 
 jobs:
   semgrep:
@@ -53,11 +54,3 @@ jobs:
           name: semgrep-sarif
           path: semgrep.sarif
           if-no-files-found: warn
-
-      # Repos that DO have GitHub Advanced Security get the code-scanning tab; the rest rely on the
-      # failing check + the SARIF artifact above. Set repo/org variable GHAS_ENABLED=true to enable.
-      - name: Upload SARIF to code scanning (Advanced Security only)
-        if: always() && vars.GHAS_ENABLED == 'true'
-        uses: github/codeql-action/upload-sarif@v3
-        with:
-          sarif_file: semgrep.sarif
