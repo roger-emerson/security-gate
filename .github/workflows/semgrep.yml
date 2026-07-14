@@ -1,0 +1,63 @@
+# Reusable Semgrep SAST gate. Private repos call this (public repo → callable by anyone; the
+# caller's private code runs on the caller's runner and never reaches this repo).
+#
+#   jobs:
+#     semgrep:
+#       uses: roger-emerson/security-gate/.github/workflows/semgrep.yml@main
+#
+# `on: workflow_call` only → inert for security-gate itself.
+name: Semgrep (reusable SAST gate)
+
+on:
+  workflow_call:
+    inputs:
+      configs:
+        description: >-
+          Space-separated semgrep registry configs. MUST match vulnerator's on-demand scanner
+          (scanner/scanners.ts semgrep()) so CI and the vulnerator dashboard agree on the same repo.
+        type: string
+        default: "p/owasp-top-ten p/javascript p/typescript"
+
+permissions:
+  contents: read
+  security-events: write # only used by the conditional code-scanning upload below
+
+jobs:
+  semgrep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0 # diff-aware `semgrep ci` needs history to find the PR merge base
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Semgrep
+        run: python -m pip install --quiet semgrep
+
+      # `semgrep ci` is DIFF-AWARE on pull_request: it blocks only on findings the PR *introduces*
+      # (vs the base branch), so a repo with pre-existing findings isn't wedged — new issues can't
+      # merge, legacy ones don't block. Exits non-zero on new findings → fails the required check.
+      - name: Semgrep (blocks the PR on newly-introduced findings)
+        env:
+          SEMGREP_RULES: ${{ inputs.configs }}
+        run: semgrep ci --sarif-output=semgrep.sarif
+
+      - name: Upload SARIF artifact (reviewable without paid Advanced Security)
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: semgrep-sarif
+          path: semgrep.sarif
+          if-no-files-found: warn
+
+      # Repos that DO have GitHub Advanced Security get the code-scanning tab; the rest rely on the
+      # failing check + the SARIF artifact above. Set repo/org variable GHAS_ENABLED=true to enable.
+      - name: Upload SARIF to code scanning (Advanced Security only)
+        if: always() && vars.GHAS_ENABLED == 'true'
+        uses: github/codeql-action/upload-sarif@v3
+        with:
+          sarif_file: semgrep.sarif
